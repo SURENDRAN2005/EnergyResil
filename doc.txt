@@ -1,0 +1,33 @@
+1. Agentic AI / Multi-Agent Systems
+What it is: Instead of a single monolithic program executing a fixed script, a multi-agent system uses discrete, specialized "agents" (often powered by AI) that operate semi-autonomously. They gather data, reason about it, and communicate with each other to solve complex problems. How it's used here: Your backend is structured as a collection of specialized services that act as agents:
+
+The Ingestion Agent (data_ingestion.py): Autonomously polls NewsAPI for geopolitical news, Alpha Vantage for oil prices, and tracks simulated/real AIS shipping data.
+The Intelligence Agent (ai_engine.py): Takes the raw news from the ingestion agent and uses Google Gemini to reason about the severity of events.
+The Optimization Agent (optimizer.py): Takes the risk signals and calculates the best logistical rerouting or SPR (Strategic Petroleum Reserve) drawdown strategies.
+2. Geospatial Intelligence (AIS vessel tracking, pipeline and port mapping)
+What it is: The analysis of physical geography and human activity tied to specific locations on Earth. AIS (Automatic Identification System) is the global tracking system used by ships. How it's used here: In digital_twin.py, you have painstakingly mapped out exact geospatial coordinates for the world's most critical maritime chokepoints (e.g., Strait of Hormuz at 26.57, 56.26, Bab-el-Mandeb, Suez Canal) alongside the coordinates of Indian refineries (like Jamnagar and Paradip) and SPR locations. By overlaying AIS vessel tracking data on top of this map, the system knows exactly where a tanker is in the world and which specific chokepoint it is approaching.
+
+3. Predictive Analytics & Scenario Simulation
+What it is: Using historical data, current real-time state, and statistical/ML models to predict future outcomes and simulate "What-If" scenarios. How it's used here: Your digital_twin.py maintains the "live state" of the supply chain. If an event occurs, the system simulates the ripple effects. For example, the code explicitly defines that if the Red Sea/Suez Canal route is compromised, the alternative route is the Cape of Good Hope ("alternative_routes": ["CGH"]). Predictive analytics will calculate exactly how this reroute affects delivery times (adding 14-21 days as noted in your code), how much it will cost, and whether a refinery like Kochi (BPCL) will run out of inventory before the delayed ship arrives.
+
+4. RAG over geopolitical and commodity intelligence sources
+What it is: Retrieval-Augmented Generation (RAG) is a technique where an AI model is explicitly fed relevant, real-time documents before it answers a question, preventing hallucinations and ensuring it uses the latest data. How it's used here: While a traditional vector database RAG setup might be an upcoming feature for you, your current architecture in ai_engine.py mimics a live RAG pipeline. It dynamically fetches live news (e.g., "Houthi Forces Launch Drone Attack...") via data_ingestion.py and injects those exact texts directly into the Gemini prompt:
+
+text
+Analyze the following news articles and extract structured risk information...
+Articles: {texts}
+This forces the LLM to ground its geopolitical risk assessment entirely on the freshly retrieved intelligence sources rather than its pre-trained data.
+
+5. Knowledge Graphs (supplier-route-risk-refinery relationships)
+What it is: A way of structuring data as a web of interconnected entities (Nodes) and the relationships between them (Edges), rather than rigid database tables. How it's used here: Your system implicitly builds a knowledge graph to understand dependencies.
+
+Supplier (e.g., Saudi Arabia) ➔ Route (Strait of Hormuz) ➔ Refinery (Jamnagar, which relies on "Arab Light" and "Arab Heavy"). When ai_engine.py detects a risk in the Strait of Hormuz (Node A), the knowledge graph allows the system to instantly traverse the connections to determine that Jamnagar (Node B) is highly exposed because 57% of India's dependency flows through that specific node, whereas a refinery relying on West African crude (WAFR) might be untouched.
+6. LLMs for policy and news signal extraction
+What it is: Using Large Language Models (like GPT-4 or Gemini) not as chatbots, but as highly advanced text-parsing engines that convert messy, unstructured human text into clean, structured JSON data. How it's used here: This is explicitly implemented in ai_engine.py using langchain_google_genai. You pass raw news articles to Gemini and use a JsonOutputParser with a Pydantic schema (ArticleAnalysis) to extract rigid data points:
+
+event_type: (e.g., "war", "sanctions", "piracy")
+severity: (e.g., "critical", "moderate")
+affected_corridors: (e.g., "BAB" for Bab-el-Mandeb)
+risk_score_impact: (Numeric value)
+This allows your mathematical optimizer to literally do math on human news. Instead of a human reading "Missile fired near Yemen," the LLM instantly extracts {"corridor": "BAB", "severity": "critical", "risk_score_impact": 35}, which immediately triggers a rerouting protocol in the digital twin.
+
